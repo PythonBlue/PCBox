@@ -119,11 +119,7 @@ extern codegen_link_slot_t codegen_link_targets[CODEGEN_LINK_TARGETS];
   instruction after the prologue's register saves.*/
 #if defined(__aarch64__) || defined(_M_ARM64)
 /*Ten register pair stores*/
-#    if defined(__APPLE__)
-#        define CODEGEN_LINK_ENTRY_OFFSET 56
-#    else
-#        define CODEGEN_LINK_ENTRY_OFFSET 40
-#    endif
+#    define CODEGEN_LINK_ENTRY_OFFSET 56
 #elif defined(_WIN64)
 /*Eight pushes (12 bytes), the frame (7) and the XMM6-XMM15 saves, all with
   32-bit displacements (9 each for XMM6/XMM7, 10 each for XMM8-XMM15)*/
