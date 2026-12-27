@@ -1319,7 +1319,7 @@ codegen_ir_compile(ir_data_t *ir, codeblock_t *block)
             codegen_patch_jumps(ir, block, uop->jump_list_next);
 
 #ifdef CODEGEN_BACKEND_HAS_COLD_REGION
-        if ((uop->type & UOP_TYPE_JUMP_DEST) && !at_cold) {
+        if ((uop->type & UOP_TYPE_JUMP_DEST)) {
 #else
         if (uop->type & UOP_TYPE_JUMP_DEST) {
 #endif
