@@ -416,6 +416,16 @@ typedef struct voodoo_t {
     int render_threads;
     int odd_even_mask;
 
+    int *pixel_count;
+    int *texel_count;
+    int tri_count;
+    int frame_count;
+    int *pixel_count_old;
+    int *texel_count_old;
+    int wr_count;
+    int rd_count;
+    int tex_count;
+
     int      retrace_count;
     int      swap_interval;
     uint32_t swap_offset;
@@ -744,6 +754,8 @@ typedef struct voodoo_t {
     uint32_t palette_checksum[2];
     int      palette_dirty[2];
 
+    uint64_t time;
+    int     *render_time;
     uint64_t fifo_full_waits;
     uint64_t fifo_full_wait_ticks;
     uint64_t fifo_full_spin_checks;

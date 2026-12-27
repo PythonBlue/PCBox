@@ -16,100 +16,6 @@
 
 #define LOD_MASK   (LOD_TMIRROR_S | LOD_TMIRROR_T)
 
-#define CODEGEN_HOST_CPU_FEATURE_SSE3   (1ULL << 0)
-#define CODEGEN_HOST_CPU_FEATURE_SSSE3  (1ULL << 1)
-#define CODEGEN_HOST_CPU_FEATURE_SSE4_1 (1ULL << 2)
-#define CODEGEN_HOST_CPU_FEATURE_SSE4_2 (1ULL << 3)
-#define CODEGEN_HOST_CPU_FEATURE_AVX    (1ULL << 4)
-#define CODEGEN_HOST_CPU_FEATURE_AVX2   (1ULL << 5)
-#define CODEGEN_HOST_CPU_FEATURE_BMI1   (1ULL << 6)
-#define CODEGEN_HOST_CPU_FEATURE_BMI2   (1ULL << 7)
-#define CODEGEN_HOST_CPU_FEATURE_AVX512 (1ULL << 8)
-
-static uint64_t codegen_host_cpu_features;
-
-static inline int
-codegen_host_cpu_has_feature(uint64_t feature)
-{
-    return (codegen_host_cpu_features & feature) == feature;
-}
-
-static void
-host_cpuid(uint32_t leaf, uint32_t subleaf, uint32_t *eax, uint32_t *ebx, uint32_t *ecx, uint32_t *edx)
-{
-#    if defined(__GNUC__) || defined(__clang__)
-    __asm__ volatile(
-        "cpuid"
-        : "=a"(*eax), "=b"(*ebx), "=c"(*ecx), "=d"(*edx)
-        : "a"(leaf), "c"(subleaf));
-#    else
-    *eax = *ebx = *ecx = *edx = 0;
-#    endif
-}
-
-static uint64_t
-host_xgetbv(uint32_t xcr)
-{
-#    if defined(__GNUC__) || defined(__clang__)
-    uint32_t eax, edx;
-
-    __asm__ volatile(
-        "xgetbv"
-        : "=a"(eax), "=d"(edx)
-        : "c"(xcr));
-    return ((uint64_t) edx << 32) | eax;
-#    else
-    return 0;
-#    endif
-}
-
-static uint64_t
-detect_host_cpu_features(void)
-{
-    uint64_t features = 0;
-    uint32_t max_leaf;
-    uint32_t eax, ebx, ecx, edx;
-    int      os_avx, os_avx512;
-
-    host_cpuid(0, 0, &max_leaf, &ebx, &ecx, &edx);
-
-    if (max_leaf < 1)
-        return 0;
-
-    host_cpuid(1, 0, &eax, &ebx, &ecx, &edx);
-
-    if (ecx & (1U << 0))
-        features |= CODEGEN_HOST_CPU_FEATURE_SSE3;
-    if (ecx & (1U << 9))
-        features |= CODEGEN_HOST_CPU_FEATURE_SSSE3;
-    if (ecx & (1U << 19))
-        features |= CODEGEN_HOST_CPU_FEATURE_SSE4_1;
-    if (ecx & (1U << 20))
-        features |= CODEGEN_HOST_CPU_FEATURE_SSE4_2;
-
-    os_avx = ((ecx & ((1U << 27) | (1U << 28))) == ((1U << 27) | (1U << 28))) &&
-             ((host_xgetbv(0) & 0x6) == 0x6);
-    if (os_avx)
-        features |= CODEGEN_HOST_CPU_FEATURE_AVX;
-
-    os_avx512 = os_avx && ((host_xgetbv(0) & 0xe0) == 0xe0);
-
-    if (max_leaf >= 7) {
-        host_cpuid(7, 0, &eax, &ebx, &ecx, &edx);
-        if (ebx & (1U << 3))
-            features |= CODEGEN_HOST_CPU_FEATURE_BMI1;
-        if (ebx & (1U << 8))
-            features |= CODEGEN_HOST_CPU_FEATURE_BMI2;
-        if (os_avx && (ebx & (1U << 5)))
-            features |= CODEGEN_HOST_CPU_FEATURE_AVX2;
-        if (os_avx512 && (ebx & (0xd003U << 16)))
-            features |= CODEGEN_HOST_CPU_FEATURE_AVX512;
-    }
-
-    codegen_host_cpu_features = features;
-    return features;
-}
-
 /* Suppress a false positive warning on gcc that causes excessive build log spam */
 #if __GNUC__ >= 10
 #    pragma GCC diagnostic ignored "-Wstringop-overflow"
@@ -126,8 +32,6 @@ typedef struct voodoo_x86_data_t {
     uint32_t tLOD[2];
     uint32_t trexInit1;
     int      is_tiled;
-    int      bilinear_enabled;
-    int      valid;
     uint32_t tDetail[2];
 } voodoo_x86_data_t;
 
@@ -135,7 +39,7 @@ typedef struct voodoo_x86_data_t {
 static voodoo_x86_data_t voodoo_x86_data[2][BLOCK_NUM];
 #endif
 
-static int next_block_to_write[VOODOO_MAX_RENDER_THREADS] = { 0, 0 };
+static int next_block_to_write[4] = { 0, 0 };
 
 #define addbyte(val)                   \
     do {                               \
@@ -179,31 +83,6 @@ static __m128i  aminuslookup[256];
 static __m128i  bilinear_lookup[256 * 2];
 static __m128i  xmm_00_ff_w[2];
 static uint32_t i_00_ff_w[2] = { 0, 0xff };
-
-static inline int
-codegen_load_r64_const(uint8_t *code_block, int block_pos, uint64_t constant, int reg)
-{
-    addbyte(0x49); /*MOV Rn, constant*/
-    addbyte(0xb8 | (reg & 7));
-    addquad(constant);
-
-    return block_pos;
-}
-
-static inline int
-codegen_load_xmm_const(uint8_t *code_block, int block_pos, const __m128i *constant, int xmm_reg)
-{
-    addbyte(0x49); /*MOV R15, constant*/
-    addbyte(0xbf);
-    addquad((uint64_t) (uintptr_t) constant);
-    addbyte(0x66); /*MOVDQA XMMn, [R15]*/
-    addbyte(0x45);
-    addbyte(0x0f);
-    addbyte(0x6f);
-    addbyte(0x07 | ((xmm_reg - 8) << 3));
-
-    return block_pos;
-}
 
 /*The bilinear filter needs the texel right of the sampled one. At the edge of the texture that one is not next to it
   in memory; the code for this rare case goes behind the pixel loop.*/
@@ -851,58 +730,6 @@ voodoo_generate(uint8_t *code_block, voodoo_t *voodoo, voodoo_params_t *params, 
     int depth_jump_pos   = 0;
     int depth_jump_pos2  = 0;
     int loop_jump_pos    = 0;
-    int return_jump_pos[2];
-    int return_jumps     = 0;
-    const int fetch_tmu0 =
-        !voodoo->dual_tmus ||
-        (params->textureMode[0] & TEXTUREMODE_MASK) != TEXTUREMODE_PASSTHROUGH;
-    const int fetch_tmu1 =
-        voodoo->dual_tmus &&
-        (params->textureMode[0] & TEXTUREMODE_LOCAL_MASK) != TEXTUREMODE_LOCAL;
-    const int tmu0_trilinear = params->textureMode[0] & TEXTUREMODE_TRILINEAR;
-    const int tmu1_trilinear = params->textureMode[1] & TEXTUREMODE_TRILINEAR;
-    const int texture_reads_enabled = params->fbzColorPath & FBZCP_TEXTURE_ENABLED;
-    const int fetch_any_tmu = fetch_tmu0 || fetch_tmu1;
-    const int update_tmu0 = fetch_tmu0;
-    const int update_tmu1 = fetch_tmu1;
-    /* One TMU delta pair can live in XMM13/XMM14 throughout the span. */
-    const int cached_tmu = update_tmu0 ? 0 : (update_tmu1 ? 1 : -1);
-    const int use_ssse3 = codegen_host_cpu_has_feature(CODEGEN_HOST_CPU_FEATURE_SSSE3);
-    const int dual_texture_blend =
-        voodoo->dual_tmus &&
-        (params->textureMode[0] & TEXTUREMODE_LOCAL_MASK) != TEXTUREMODE_LOCAL &&
-        (params->textureMode[0] & TEXTUREMODE_MASK) != TEXTUREMODE_PASSTHROUGH;
-    const int color_blend_factor = !(cc_mselect == CC_MSELECT_ZERO && !cc_reverse_blend);
-    const int alpha_blend        = params->alphaMode & (1 << 4);
-    const int need_rbp           = fetch_any_tmu || alpha_blend;
-    const int need_logtable      = (fetch_tmu0 && (params->textureMode[0] & 1)) ||
-                                   (fetch_tmu1 && (params->textureMode[1] & 1));
-    const int need_alookup_texture = (fetch_tmu0 && (state->clamp_s[0] || state->clamp_t[0])) ||
-                                     (fetch_tmu1 && (state->clamp_s[1] || state->clamp_t[1]));
-    const int need_alookup_fog = (params->fogMode & FOG_ENABLE) && !(params->fogMode & FOG_CONSTANT);
-    const int need_alookup_alpha =
-        alpha_blend &&
-        ((dest_afunc != AFUNC_AZERO && dest_afunc != AFUNC_AONE) ||
-         (src_afunc != AFUNC_AZERO && src_afunc != AFUNC_AONE));
-    const int need_alookup = need_alookup_texture || need_alookup_fog || need_alookup_alpha;
-    const int need_aminuslookup =
-        alpha_blend &&
-        (dest_afunc == AFUNC_AOMSRC_ALPHA || dest_afunc == AFUNC_AOMDST_ALPHA ||
-         src_afunc == AFUNC_AOMSRC_ALPHA || src_afunc == AFUNC_AOMDST_ALPHA);
-    const int need_xmm_00_ff_w = dual_texture_blend &&
-                                 (tmu0_trilinear || (tc_sub_clocal_1 && tmu1_trilinear));
-    const int need_i_00_ff_w = dual_texture_blend &&
-                               ((tca_sub_clocal && tmu0_trilinear) ||
-                                (tca_sub_clocal_1 && tmu1_trilinear));
-    const int need_xmm_01_w      = dual_texture_blend || color_blend_factor;
-    const int need_xmm_ff_w =
-        (dual_texture_blend &&
-         ((tc_sub_clocal_1 && !tmu1_trilinear && !tc_reverse_blend_1) ||
-          (!tmu0_trilinear && !tc_reverse_blend) ||
-          tc_invert_output)) ||
-        (color_blend_factor && !cc_reverse_blend) ||
-        (alpha_blend && (dest_afunc == AFUNC_AOM_COLOR || src_afunc == AFUNC_AOM_COLOR));
-    const int need_xmm_ff_b = cc_invert_output;
     int alpha_used       = voodoo_codegen_alpha_used(params);
     int tex_alpha_used   = voodoo_codegen_tex_alpha_used(params);
     /*TMU0 can take TMU1's alpha for its own or as the factor for the colour*/
@@ -914,12 +741,9 @@ voodoo_generate(uint8_t *code_block, voodoo_t *voodoo, voodoo_params_t *params, 
     xmm_ff_w = (__m128i)0x00ff00ff00ff00ffull;
     xmm_ff_b = (__m128i)0x00000000ffffffffull;
 #endif
-    if (need_xmm_01_w)
-        xmm_01_w = _mm_set_epi32(0, 0, 0x00010001, 0x00010001);
-    if (need_xmm_ff_w)
-        xmm_ff_w = _mm_set_epi32(0, 0, 0x00ff00ff, 0x00ff00ff);
-    if (need_xmm_ff_b)
-        xmm_ff_b = _mm_set_epi32(0, 0, 0, 0x00ffffff);
+    xmm_01_w  = _mm_set_epi32(0, 0, 0x00010001, 0x00010001);
+    xmm_ff_w  = _mm_set_epi32(0, 0, 0x00ff00ff, 0x00ff00ff);
+    xmm_ff_b  = _mm_set_epi32(0, 0, 0, 0x00ffffff);
 #if 0
     *(uint64_t *)&const_1_48 = 0x45b0000000000000ull;
     block_pos = 0;
@@ -934,56 +758,72 @@ voodoo_generate(uint8_t *code_block, voodoo_t *voodoo, voodoo_params_t *params, 
             return;
     }
 #endif
-    if (need_rbp)
-        addbyte(0x55); /*PUSH RBP*/
-#if _WIN64
-    addbyte(0x57);     /*PUSH RDI*/
-    addbyte(0x56);     /*PUSH RSI*/
-#endif
+    addbyte(0x55); /*PUSH RBP*/
+    addbyte(0x57); /*PUSH RDI*/
+    addbyte(0x56); /*PUSH RSI*/
     addbyte(0x53); /*PUSH RBX*/
-    if (need_xmm_00_ff_w) {
-        addbyte(0x41); /*PUSH R12*/
-        addbyte(0x54);
-    }
-    if (need_i_00_ff_w) {
-        addbyte(0x41); /*PUSH R13*/
-        addbyte(0x55);
-    }
+    addbyte(0x41); /*PUSH R12*/
+    addbyte(0x54);
+    addbyte(0x41); /*PUSH R13*/
+    addbyte(0x55);
     addbyte(0x41); /*PUSH R14*/
     addbyte(0x56);
     addbyte(0x41); /*PUSH R15*/
     addbyte(0x57);
+#if _WIN64
+    /* This code uses XMM6-XMM10 and XMM15, which the Windows x64 ABI makes
+       the caller's: keep them for it. 0x78 bytes keep RSP 16-byte aligned
+       after the eight pushes. */
+    addbyte(0x48); /*SUB RSP, 0x78*/
+    addbyte(0x83);
+    addbyte(0xec);
+    addbyte(0x78);
+    for (int i = 0; i < (int) (sizeof(voodoo_win64_xmm_saved) / sizeof(voodoo_win64_xmm_saved[0])); i++) {
+        int xmm = voodoo_win64_xmm_saved[i];
+
+        addbyte(0xf3); /*MOVDQU [RSP+i*16], XMMn*/
+        if (xmm >= 8)
+            addbyte(0x44);
+        addbyte(0x0f);
+        addbyte(0x7f);
+        addbyte(0x44 | ((xmm & 7) << 3));
+        addbyte(0x24);
+        addbyte(i * 16);
+    }
+#endif
+
+    addbyte(0x49); /*MOV R15, xmm_01_w*/
+    addbyte(0xbf);
+    addquad((uint64_t) (uintptr_t) &xmm_01_w);
+    addbyte(0x66); /*MOVDQA XMM8, [R15]*/
+    addbyte(0x45);
+    addbyte(0x0f);
+    addbyte(0x6f);
+    addbyte(0x07 | (0 << 3));
+    addbyte(0x49); /*MOV R15, xmm_ff_w*/
+    addbyte(0xbf);
+    addquad((uint64_t) (uintptr_t) &xmm_ff_w);
+    addbyte(0x66); /*MOVDQA XMM9, [R15]*/
+    addbyte(0x45);
+    addbyte(0x0f);
+    addbyte(0x6f);
+    addbyte(0x07 | (1 << 3));
+    addbyte(0x49); /*MOV R15, xmm_ff_b*/
+    addbyte(0xbf);
+    addquad((uint64_t) (uintptr_t) &xmm_ff_b);
+    addbyte(0x66); /*MOVDQA XMM10, [R15]*/
+    addbyte(0x45);
+    addbyte(0x0f);
+    addbyte(0x6f);
+    addbyte(0x07 | (2 << 3));
 
 #if _WIN64
     addbyte(0x48); /*MOV RDI, RCX (voodoo_state)*/
     addbyte(0x89);
     addbyte(0xcf);
-    /* XMM6-XMM15 are nonvolatile under the Windows x64 ABI. */
-    for (int xmm = 6; xmm <= 15; xmm++) {
-        addbyte(0xf3); /*MOVDQU state->xmm_nonvolatile[xmm - 6], XMMx*/
-        if (xmm >= 8)
-            addbyte(0x44); /*REX.R*/
-        addbyte(0x0f);
-        addbyte(0x7f);
-        addbyte(0x87 | ((xmm & 7) << 3));
-        addlong(offsetof(voodoo_state_t, xmm_nonvolatile) + (xmm - 6) * 16);
-    }
-#endif
-
-    if (need_xmm_01_w)
-        block_pos = codegen_load_xmm_const(code_block, block_pos, &xmm_01_w, 8);
-    if (need_xmm_ff_w)
-        block_pos = codegen_load_xmm_const(code_block, block_pos, &xmm_ff_w, 9);
-    if (need_xmm_ff_b)
-        block_pos = codegen_load_xmm_const(code_block, block_pos, &xmm_ff_b, 10);
-
-#if _WIN64
     addbyte(0x49); /*MOV R15, RDX (voodoo_params)*/
     addbyte(0x89);
     addbyte(0xd7);
-    addbyte(0x48); /*MOV RSI, RDX (voodoo_params for prologue loads)*/
-    addbyte(0x89);
-    addbyte(0xd6);
     addbyte(0x4d); /*MOV R14, R9 (real_y)*/
     addbyte(0x89);
     addbyte(0xce);
@@ -996,49 +836,21 @@ voodoo_generate(uint8_t *code_block, voodoo_t *voodoo, voodoo_params_t *params, 
     addbyte(0xf7);
 #endif
 
-    if (need_logtable)
-        block_pos = codegen_load_r64_const(code_block, block_pos, (uint64_t) (uintptr_t) &logtable, 9);
-    if (need_alookup)
-        block_pos = codegen_load_r64_const(code_block, block_pos, (uint64_t) (uintptr_t) &alookup, 10);
-    if (need_aminuslookup)
-        block_pos = codegen_load_r64_const(code_block, block_pos, (uint64_t) (uintptr_t) &aminuslookup, 11);
-    if (need_xmm_00_ff_w)
-        block_pos = codegen_load_r64_const(code_block, block_pos, (uint64_t) (uintptr_t) &xmm_00_ff_w, 12);
-    if (need_i_00_ff_w)
-        block_pos = codegen_load_r64_const(code_block, block_pos, (uint64_t) (uintptr_t) &i_00_ff_w, 13);
-
-    /*
-     * These deltas remain constant for the entire span.  Keep the hot-path
-     * values in otherwise-unused XMM registers instead of reloading them at
-     * the bottom of every pixel iteration.  XMM11-XMM14 are deliberately
-     * chosen because the pixel pipeline uses XMM0-XMM10 and XMM15.
-     */
-    addbyte(0xf3); /*MOVDQU XMM11, params->dBdX*/
-    addbyte(0x44);
-    addbyte(0x0f);
-    addbyte(0x6f);
-    addbyte(0x9e);
-    addlong(offsetof(voodoo_params_t, dBdX));
-    addbyte(0xf3); /*MOVQ XMM12, params->dWdX*/
-    addbyte(0x44);
-    addbyte(0x0f);
-    addbyte(0x7e);
-    addbyte(0xa6);
-    addlong(offsetof(voodoo_params_t, dWdX));
-    if (cached_tmu >= 0) {
-        addbyte(0xf3); /*MOVDQU XMM13, params->tmu[cached_tmu].dSdX*/
-        addbyte(0x44);
-        addbyte(0x0f);
-        addbyte(0x6f);
-        addbyte(0xae);
-        addlong(VOODOO_OFFSETOF_ARRAY_MEMBER(voodoo_params_t, tmu, cached_tmu, dSdX));
-        addbyte(0xf3); /*MOVQ XMM14, params->tmu[cached_tmu].dWdX*/
-        addbyte(0x44);
-        addbyte(0x0f);
-        addbyte(0x7e);
-        addbyte(0xb6);
-        addlong(VOODOO_OFFSETOF_ARRAY_MEMBER(voodoo_params_t, tmu, cached_tmu, dWdX));
-    }
+    addbyte(0x49); /*MOV R9, logtable*/
+    addbyte(0xb8 | (9 & 7));
+    addquad((uint64_t) (uintptr_t) &logtable);
+    addbyte(0x49); /*MOV R10, alookup*/
+    addbyte(0xb8 | (10 & 7));
+    addquad((uint64_t) (uintptr_t) &alookup);
+    addbyte(0x49); /*MOV R11, aminuslookup*/
+    addbyte(0xb8 | (11 & 7));
+    addquad((uint64_t) (uintptr_t) &aminuslookup);
+    addbyte(0x49); /*MOV R12, xmm_00_ff_w*/
+    addbyte(0xb8 | (12 & 7));
+    addquad((uint64_t) (uintptr_t) &xmm_00_ff_w);
+    addbyte(0x49); /*MOV R13, i_00_ff_w*/
+    addbyte(0xb8 | (13 & 7));
+    addquad((uint64_t) (uintptr_t) &i_00_ff_w);
 
     loop_jump_pos = block_pos;
     if (params->fbzMode & FBZ_STIPPLE) {
@@ -3726,41 +3538,37 @@ voodoo_generate(uint8_t *code_block, voodoo_t *voodoo, voodoo_params_t *params, 
     addbyte(0x85);
     addlong(loop_jump_pos - (block_pos + 4));
 
-    for (int jump = 0; jump < return_jumps; jump++)
-        *(uint32_t *) &code_block[return_jump_pos[jump]] =
-            block_pos - (return_jump_pos[jump] + 4);
-
 #if _WIN64
-    for (int xmm = 6; xmm <= 15; xmm++) {
-        addbyte(0xf3); /*MOVDQU XMMx, state->xmm_nonvolatile[xmm - 6]*/
+    for (int i = 0; i < (int) (sizeof(voodoo_win64_xmm_saved) / sizeof(voodoo_win64_xmm_saved[0])); i++) {
+        int xmm = voodoo_win64_xmm_saved[i];
+
+        addbyte(0xf3); /*MOVDQU XMMn, [RSP+i*16]*/
         if (xmm >= 8)
-            addbyte(0x44); /*REX.R*/
+            addbyte(0x44);
         addbyte(0x0f);
         addbyte(0x6f);
-        addbyte(0x87 | ((xmm & 7) << 3));
-        addlong(offsetof(voodoo_state_t, xmm_nonvolatile) + (xmm - 6) * 16);
+        addbyte(0x44 | ((xmm & 7) << 3));
+        addbyte(0x24);
+        addbyte(i * 16);
     }
+    addbyte(0x48); /*ADD RSP, 0x78*/
+    addbyte(0x83);
+    addbyte(0xc4);
+    addbyte(0x78);
 #endif
 
     addbyte(0x41); /*POP R15*/
     addbyte(0x5f);
     addbyte(0x41); /*POP R14*/
     addbyte(0x5e);
-    if (need_i_00_ff_w) {
-        addbyte(0x41); /*POP R13*/
-        addbyte(0x5d);
-    }
-    if (need_xmm_00_ff_w) {
-        addbyte(0x41); /*POP R12*/
-        addbyte(0x5c);
-    }
+    addbyte(0x41); /*POP R13*/
+    addbyte(0x5d);
+    addbyte(0x41); /*POP R12*/
+    addbyte(0x5c);
     addbyte(0x5b); /*POP RBX*/
-#if _WIN64
     addbyte(0x5e); /*POP RSI*/
     addbyte(0x5f); /*POP RDI*/
-#endif
-    if (need_rbp)
-        addbyte(0x5d); /*POP RBP*/
+    addbyte(0x5d); /*POP RBP*/
 
     addbyte(0xC3); /*RET*/
 
@@ -3774,15 +3582,15 @@ voodoo_get_block(voodoo_t *voodoo, voodoo_params_t *params, voodoo_state_t *stat
     voodoo_x86_data_t *voodoo_x86_data = voodoo->codegen_data;
     voodoo_x86_data_t *data;
 
-    for (uint8_t c = 0; c < BLOCK_NUM; c++) {
-        data = &voodoo_x86_data[odd_even + b * voodoo->render_threads];
+    for (uint8_t c = 0; c < 8; c++) {
+        data = &voodoo_x86_data[odd_even + c * 4]; //&voodoo_x86_data[odd_even][b];
 
-        if (data->valid && state->xdir == data->xdir && params->alphaMode == data->alphaMode && params->fbzMode == data->fbzMode && params->fogMode == data->fogMode && params->fbzColorPath == data->fbzColorPath && (voodoo->trexInit1[0] & (1 << 18)) == data->trexInit1 && params->textureMode[0] == data->textureMode[0] && params->textureMode[1] == data->textureMode[1] && (params->tLOD[0] & LOD_MASK) == data->tLOD[0] && (params->tLOD[1] & LOD_MASK) == data->tLOD[1] && voodoo_codegen_tiled_key(params) == data->is_tiled && voodoo_codegen_detail_key(params, 0) == data->tDetail[0] && voodoo_codegen_detail_key(params, 1) == data->tDetail[1] && voodoo->bilinear_enabled == data->bilinear_enabled) {
+        if (state->xdir == data->xdir && params->alphaMode == data->alphaMode && params->fbzMode == data->fbzMode && params->fogMode == data->fogMode && params->fbzColorPath == data->fbzColorPath && (voodoo->trexInit1[0] & (1 << 18)) == data->trexInit1 && params->textureMode[0] == data->textureMode[0] && params->textureMode[1] == data->textureMode[1] && (params->tLOD[0] & LOD_MASK) == data->tLOD[0] && (params->tLOD[1] & LOD_MASK) == data->tLOD[1] && voodoo_codegen_tiled_key(params) == data->is_tiled && voodoo_codegen_detail_key(params, 0) == data->tDetail[0] && voodoo_codegen_detail_key(params, 1) == data->tDetail[1]) {
             return data->code_block;
         }
     }
     voodoo_recomp++;
-    data = &voodoo_x86_data[odd_even + voodoo->jit_next_block[odd_even] * voodoo->render_threads];
+    data = &voodoo_x86_data[odd_even + next_block_to_write[odd_even] * 4];
 #if 0
     code_block = data->code_block;
 #endif
@@ -3802,10 +3610,8 @@ voodoo_get_block(voodoo_t *voodoo, voodoo_params_t *params, voodoo_state_t *stat
     data->is_tiled       = voodoo_codegen_tiled_key(params);
     data->tDetail[0]     = voodoo_codegen_detail_key(params, 0);
     data->tDetail[1]     = voodoo_codegen_detail_key(params, 1);
-    data->bilinear_enabled = voodoo->bilinear_enabled;
-    data->valid          = 1;
 
-    voodoo->jit_next_block[odd_even] = (voodoo->jit_next_block[odd_even] + 1) & BLOCK_MASK;
+    next_block_to_write[odd_even] = (next_block_to_write[odd_even] + 1) & 7;
 
     return data->code_block;
 }
@@ -3813,11 +3619,7 @@ voodoo_get_block(voodoo_t *voodoo, voodoo_params_t *params, voodoo_state_t *stat
 void
 voodoo_codegen_init(voodoo_t *voodoo)
 {
-    detect_host_cpu_features();
-
-    voodoo->codegen_data = plat_mmap(sizeof(voodoo_x86_data_t) * BLOCK_NUM * voodoo->render_threads, 1, NULL);
-    memset(voodoo->jit_last_block, 0, sizeof(voodoo->jit_last_block));
-    memset(voodoo->jit_next_block, 0, sizeof(voodoo->jit_next_block));
+    voodoo->codegen_data = plat_mmap(sizeof(voodoo_x86_data_t) * BLOCK_NUM * VOODOO_MAX_RENDER_THREADS, 1, NULL);
 
     for (uint16_t c = 0; c < 256; c++) {
         int d[4];
@@ -3843,7 +3645,7 @@ voodoo_codegen_init(voodoo_t *voodoo)
 void
 voodoo_codegen_close(voodoo_t *voodoo)
 {
-    plat_munmap(voodoo->codegen_data, sizeof(voodoo_x86_data_t) * BLOCK_NUM * voodoo->render_threads);
+    plat_munmap(voodoo->codegen_data, sizeof(voodoo_x86_data_t) * BLOCK_NUM * VOODOO_MAX_RENDER_THREADS);
 }
 
 #endif /*VIDEO_VOODOO_CODEGEN_X86_64_H*/

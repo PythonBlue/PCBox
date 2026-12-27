@@ -1007,17 +1007,10 @@ codegen_build_late_routine(codeblock_t *block, void *routine, int kind, int size
 {
     const x86seg *seg      = (kind == LATE_DS) ? &cpu_state.seg_ds : &cpu_state.seg_ss;
     int           addr_reg = REG_EDI;
-    void         *tracked  = NULL;
     int32_t      *fault[2];
     void         *entry;
 
-    if (routine == codegen_mem_store_byte)
-        tracked = codegen_mem_store_byte_tracked;
-    else if (routine == codegen_mem_store_word)
-        tracked = codegen_mem_store_word_tracked;
-    else if (routine == codegen_mem_store_long)
-        tracked = codegen_mem_store_long_tracked;
-    else if ((routine != codegen_mem_store_quad) && (routine != codegen_mem_store_single) && (routine != codegen_mem_store_double))
+    if ((routine != codegen_mem_store_quad) && (routine != codegen_mem_store_single) && (routine != codegen_mem_store_double))
         addr_reg = REG_ECX;
 
     entry = routine_start(block, 0xa0);
@@ -1026,12 +1019,6 @@ codegen_build_late_routine(codeblock_t *block, void *routine, int kind, int size
     if (kind == LATE_SS_TOP) {
         rx_alu_ri(block, 0, 7, addr_reg, ~(size - 1));
         fault[1] = rx_jcc(block, RX_CC_A);
-    }
-    if (tracked) {
-        /*Above the pages the _hi table never holds the block's lookup was
-          the routine's own*/
-        rx_alu_ri(block, 0, 7, addr_reg, LOOKUP_HI_FIRST << 12);
-        rx_patch(rx_jcc(block, RX_CC_NB), tracked);
     }
     host_x86_MOV32_REG_REG(block, REG_ESI, addr_reg);
     host_x86_JMP(block, routine);
