@@ -113,6 +113,10 @@ codegen_host_cpu_has_feature(uint64_t feature)
    the block (codegen_lazy_stubs_emit). A backend without it writes them
    back before each of those uops. */
 #define CODEGEN_BACKEND_HAS_LAZY_WRITEBACK
+/* Accesses can make the limit test of a segment with base 0 on their slow
+   path (uop_t's late_limits). A backend without it makes every test before
+   the access. */
+#define CODEGEN_BACKEND_HAS_LATE_LIMITS
 void codegen_lazy_stubs_emit(codeblock_t *block);
 /*LOAD_PTR_IDX, STORE_PTR_IDX and STORE_PTR_REG: what compiles softfloat x87
   instructions (codegen_ops_fpu_sf.c)*/

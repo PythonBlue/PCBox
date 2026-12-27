@@ -1002,6 +1002,21 @@ msgstr ""
 msgid "Cylinders:"
 msgstr ""
 
+msgid "Sector size:"
+msgstr ""
+
+msgid "Sector size in bytes"
+msgstr ""
+
+msgid "256-byte sector images are only offered on PC-98 machines"
+msgstr ""
+
+msgid "PC-9801-27 uses 256-byte sectors for SASI hard disks"
+msgstr ""
+
+msgid "Image creation on this interface uses 512-byte sectors"
+msgstr ""
+
 msgid "Size (MB):"
 msgstr ""
 
@@ -1071,10 +1086,13 @@ msgstr ""
 msgid "MO drives"
 msgstr ""
 
+msgid "MO:"
+msgstr ""
+
 msgid "MD DATA drives"
 msgstr ""
 
-msgid "MO:"
+msgid "MD DATA:"
 msgstr ""
 
 msgid "Removable disk drives"
@@ -1362,7 +1380,7 @@ msgstr ""
 msgid "Could not use %1 as a CompactFlash image."
 msgstr ""
 
-msgid "PCMCIA"
+msgid "PCMCIA:"
 msgstr ""
 
 msgid "PC Card bridge:"
@@ -1534,6 +1552,9 @@ msgstr ""
 msgid "%1 MB (CHS: %2, %3, %4)"
 msgstr ""
 
+msgid " (%1 MB, CHS: %2, %3, %4)"
+msgstr ""
+
 msgid "Floppy %1 (%2): %3"
 msgstr ""
 
@@ -1577,6 +1598,9 @@ msgid "MD DATA %1 (%2): %3"
 msgstr ""
 
 msgid "Welcome to 86Box!"
+msgstr ""
+
+msgid "<html><head/><body><h1>Welcome to 86Box!</h1><p>To get started, <a href=\"#newmachine\">create a new machine</a>.</p></body></html>"
 msgstr ""
 
 msgid "Internal device"
@@ -4433,6 +4457,9 @@ msgstr ""
 msgid "(Near) Letter"
 msgstr ""
 
+msgid "Draft font"
+msgstr ""
+
 msgid "Auto LF"
 msgstr ""
 
@@ -6214,6 +6241,9 @@ msgid "Off (CPU renderer)"
 msgstr ""
 
 msgid "Video capture"
+msgstr ""
+
+msgid "Video capture:"
 msgstr ""
 
 msgid "Direct V-Port input"

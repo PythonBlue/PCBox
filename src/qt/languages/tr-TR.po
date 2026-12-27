@@ -1035,6 +1035,21 @@ msgstr "Veri kafaları:"
 msgid "Cylinders:"
 msgstr "Silindirler:"
 
+msgid "Sector size:"
+msgstr ""
+
+msgid "Sector size in bytes"
+msgstr ""
+
+msgid "256-byte sector images are only offered on PC-98 machines"
+msgstr ""
+
+msgid "PC-9801-27 uses 256-byte sectors for SASI hard disks"
+msgstr ""
+
+msgid "Image creation on this interface uses 512-byte sectors"
+msgstr ""
+
 msgid "Size (MB):"
 msgstr "Boyut (MB):"
 
@@ -1104,11 +1119,14 @@ msgstr "CD-ROM:"
 msgid "MO drives"
 msgstr "MO sürücüleri"
 
+msgid "MO:"
+msgstr "MO:"
+
 msgid "MD DATA drives"
 msgstr "MD DATA sürücüleri"
 
-msgid "MO:"
-msgstr "MO:"
+msgid "MD DATA:"
+msgstr "MD DATA:"
 
 msgid "Removable disk drives"
 msgstr "Çıkarılabilir disk sürücüleri"
@@ -1402,8 +1420,8 @@ msgstr "CompactFlash kartını &çıkar"
 msgid "Could not use %1 as a CompactFlash image."
 msgstr "%1 bir CompactFlash görüntüsü olarak kullanılamıyor."
 
-msgid "PCMCIA"
-msgstr "PCMCIA"
+msgid "PCMCIA:"
+msgstr "PCMCIA:"
 
 msgid "PC Card bridge:"
 msgstr ""
@@ -1578,6 +1596,9 @@ msgstr "Hiçbiri"
 msgid "%1 MB (CHS: %2, %3, %4)"
 msgstr "%1 MB (CHS: %2, %3, %4)"
 
+msgid " (%1 MB, CHS: %2, %3, %4)"
+msgstr " (%1 MB, CHS: %2, %3, %4)"
+
 msgid "Floppy %1 (%2): %3"
 msgstr "Disket %1 (%2): %3"
 
@@ -1622,6 +1643,9 @@ msgstr "MD DATA %1 (%2): %3"
 
 msgid "Welcome to PCBox!"
 msgstr "PCBox'a hoşgeldiniz!"
+
+msgid "<html><head/><body><h1>Welcome to 86Box!</h1><p>To get started, <a href=\"#newmachine\">create a new machine</a>.</p></body></html>"
+msgstr ""
 
 msgid "Internal device"
 msgstr "Dahili aygıt"
@@ -4576,6 +4600,9 @@ msgstr "Taslak"
 msgid "(Near) Letter"
 msgstr "(Yakın) Letter"
 
+msgid "Draft font"
+msgstr ""
+
 msgid "Auto LF"
 msgstr "Auto LF"
 
@@ -6361,6 +6388,9 @@ msgid "Off (CPU renderer)"
 msgstr ""
 
 msgid "Video capture"
+msgstr ""
+
+msgid "Video capture:"
 msgstr ""
 
 msgid "Direct V-Port input"

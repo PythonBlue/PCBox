@@ -863,7 +863,7 @@ machine_at_endeavor_init(const machine_t *model)
 
     device_add(&i430fx_device);
     device_add(&piix_device);
-    device_add_params(&pc87306_device, (void *) PCX730X_AMI);
+    device_add_params(&pc87306_device, (void *) (PCX730X_AMI | PC87306_CS1_POWER_OFF));
     device_add(&intel_flash_bxt_ami_device);
 
     return ret;
@@ -1515,7 +1515,7 @@ machine_at_op47_init(const machine_t *model)
     device_add(&intel_flash_bxt_device);
 
     /* The VADEM VG-469 PC Card controller, on the board at 0x3E0. */
-    if (pcmcia_enabled && pcmcia_controller_is_internal(pcmcia_controller_type))
+    if (pcmcia_controller_type == PCMCIA_CONTROLLER_INTERNAL)
         device_add(machine_get_pcmcia_device(machine));
 
     return ret;

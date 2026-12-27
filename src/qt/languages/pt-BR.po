@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"PO-Revision-Date: 2026-12-21 17:25+0000\n"
+"PO-Revision-Date: 2026-12-26 21:27+0000\n"
 "Last-Translator: Nelson Kerber Hennemann Filho <nelsonhf@outlook.com>\n"
 "Language-Team: Portuguese (Brazil) <https://weblate.86box.net/projects/86box/"
 "86box/pt_BR/>\n"
@@ -854,19 +854,19 @@ msgid "Floppy disk controller:"
 msgstr "Controlador de disquete:"
 
 msgid "Floppy disk controller"
-msgstr ""
+msgstr "Controlador de disquete"
 
 msgid "CD-ROM controller:"
 msgstr "Controlador de CD-ROM:"
 
 msgid "CD-ROM interface"
-msgstr ""
+msgstr "Interface de CD-ROM"
 
 msgid "CD-ROM interface address"
-msgstr ""
+msgstr "Endereço da interface de CD-ROM"
 
 msgid "Enable Creative CD-ROM interface (MKE)"
-msgstr ""
+msgstr "Habilitar interface de CD-ROM Creative (MKE)"
 
 msgid "Mitsumi interface"
 msgstr "Interface Mitsumi"
@@ -976,13 +976,13 @@ msgid "Onboard %1"
 msgstr "Integrado %1"
 
 msgid "Onboard S3 86C928 (1 MB, An/U8W)"
-msgstr ""
+msgstr "S3 86C928 integrado (1 MB, An/U8W)"
 
 msgid "WSN-V MPEG board (MELCO MBO-D, S3 Scenic/MX2)"
-msgstr ""
+msgstr "Placa WSN-V MPEG (MELCO MBO-D, S3 Scenic/MX2)"
 
 msgid "WSN-V FM sound board (MELCO SRO-F, YMF288)"
-msgstr ""
+msgstr "Placa de som WSN-V FM (MELCO SRO-F, YMF288)"
 
 msgid "Onboard controller"
 msgstr "Controlador integrado"
@@ -1016,6 +1016,23 @@ msgstr "Cabeças:"
 
 msgid "Cylinders:"
 msgstr "Cilindros:"
+
+msgid "Sector size:"
+msgstr "Tamanho de setor:"
+
+msgid "Sector size in bytes"
+msgstr "Tamanho de setor em bytes"
+
+msgid "256-byte sector images are only offered on PC-98 machines"
+msgstr ""
+"Imagens com tamanho de setor de 256 bytes são oferecidas apenas à máquinas "
+"PC-98"
+
+msgid "PC-9801-27 uses 256-byte sectors for SASI hard disks"
+msgstr "PC-9801-27 usa setores de 256 bytes para discos rígidos SASI"
+
+msgid "Image creation on this interface uses 512-byte sectors"
+msgstr "A criação de imagem nesta interface usa setores de 512 bytes"
 
 msgid "Size (MB):"
 msgstr "Tamanho (MB):"
@@ -1086,11 +1103,14 @@ msgstr "CD-ROM:"
 msgid "MO drives"
 msgstr "Unidades magneto-ópticas"
 
+msgid "MO:"
+msgstr "Magneto-ópticas:"
+
 msgid "MD DATA drives"
 msgstr "Drives MD DATA"
 
-msgid "MO:"
-msgstr "Magneto-ópticas:"
+msgid "MD DATA:"
+msgstr "MD DATA:"
 
 msgid "Removable disk drives"
 msgstr "Unidades de disco removível"
@@ -1291,16 +1311,16 @@ msgid "Serial ports:"
 msgstr "Portas seriais:"
 
 msgid "Adapters"
-msgstr ""
+msgstr "Adaptadores"
 
 msgid "Primary (COM1, COM2)"
-msgstr ""
+msgstr "Primário (COM1, COM2)"
 
 msgid "Secondary (COM3, COM4)"
-msgstr ""
+msgstr "Secundário (COM3, COM4)"
 
 msgid "Both"
-msgstr ""
+msgstr "Ambos"
 
 msgid "COM1:"
 msgstr "COM1:"
@@ -1383,14 +1403,16 @@ msgstr "&Remover cartão CompactFlash"
 msgid "Could not use %1 as a CompactFlash image."
 msgstr "Não é possível usar %1 como uma imagem CompactFlash."
 
-msgid "PCMCIA"
-msgstr "PCMCIA"
+msgid "PCMCIA:"
+msgstr "PCMCIA:"
 
 msgid "PC Card bridge:"
 msgstr "Ponte PC Card:"
 
 msgid "Intel 82365SL-compatible PC Card controllers, as found in laptops and on PC Card adapter cards."
 msgstr ""
+"Controladores PC Card compatíveis com Intel 82365SL, como os encontrados em "
+"laptops e placas adaptadoras PC Card."
 
 msgid "Network:"
 msgstr "Rede:"
@@ -1556,6 +1578,9 @@ msgstr "Nenhum"
 msgid "%1 MB (CHS: %2, %3, %4)"
 msgstr "%1 MB (CCS: %2, %3, %4)"
 
+msgid " (%1 MB, CHS: %2, %3, %4)"
+msgstr " (%1 MB, CCS: %2, %3, %4)"
+
 msgid "Floppy %1 (%2): %3"
 msgstr "Disquete %1 (%2): %3"
 
@@ -1600,6 +1625,11 @@ msgstr "MD DATA %1 (%2): %3"
 
 msgid "Welcome to PCBox!"
 msgstr "Bem-vindo ao PCBox!"
+
+msgid "<html><head/><body><h1>Welcome to 86Box!</h1><p>To get started, <a href=\"#newmachine\">create a new machine</a>.</p></body></html>"
+msgstr ""
+"<html><head/><body><h1>Bem-vindo ao 86Box!</h1><p>Para começar, <a "
+"href=\"#newmachine\">crie uma nova máquina</a>.</p></body></html>"
 
 msgid "Internal device"
 msgstr "Dispositivo interno"
@@ -2647,18 +2677,22 @@ msgstr "Modelo de GamePad"
 
 msgid "Slots 3 and 4 are chained behind slots 1 and 2. A GamePad-I cannot host a chained controller."
 msgstr ""
+"Os slots 3 and 4 estão encadeados atrás dos slots 1 and 2. Um GamePad-I não "
+"pode hospedar um controlador encadeado."
 
 msgid "GamePad configuration"
 msgstr "Configuração de GamePad"
 
 msgid "GamePad-I in slot %1 cannot host a chained controller. The controller in slot %2 will not be available."
 msgstr ""
+"O GamePad-I no slot %1 não pode hospedar um controlador encadeado. O "
+"controlador no slot %2 não estará disponível."
 
 msgid "Device"
 msgstr "Dispositivo"
 
 msgid "Triggers (combined)"
-msgstr ""
+msgstr "Gatilhos (combinados)"
 
 msgid "%1 (X axis)"
 msgstr "%1 (eixo X)"
@@ -3243,7 +3277,7 @@ msgid "RTC IRQ"
 msgstr "IRQ RTC"
 
 msgid "GLaTICK BIOS extension"
-msgstr ""
+msgstr "Extensão de BIOS GLaTICK"
 
 msgid "RTC Port Address"
 msgstr "Endereço Porta RTC"
@@ -3447,16 +3481,16 @@ msgid "260H (default)"
 msgstr "260H (padrão)"
 
 msgid "Fill base memory from (KB, 0 = no fill)"
-msgstr "Preencher memória base de (KB, 0 = não preencher)"
+msgstr "Preencher memória base a partir de (KB, 0 = não preencher)"
 
 msgid "Fill base memory from (KB)"
-msgstr ""
+msgstr "Preencher memória base a partir de (KB)"
 
 msgid "Conventional memory start KB (640 = none)"
-msgstr ""
+msgstr "KB do início da memória convencional (640 = nenhum)"
 
 msgid "Conventional fill"
-msgstr ""
+msgstr "Preencher convencional"
 
 msgid "Extended memory start (KB)"
 msgstr "Início da memória extendida (KB)"
@@ -4480,6 +4514,9 @@ msgstr "Rascunho"
 msgid "(Near) Letter"
 msgstr "(Próxima a) Carta"
 
+msgid "Draft font"
+msgstr "Fonte rascunho"
+
 msgid "Auto LF"
 msgstr "Quebra automática de linha"
 
@@ -5211,10 +5248,10 @@ msgid "Handshake Modem Standard"
 msgstr "Padrão de Handshake do Modem"
 
 msgid "Modem Standard"
-msgstr ""
+msgstr "Padrão de Modem"
 
 msgid "V.8bis negotiation"
-msgstr ""
+msgstr "Negociação V.8bis"
 
 msgid "Automatic (from DTE speed)"
 msgstr "Automático (da velocidade DTE)"
@@ -5337,7 +5374,7 @@ msgid "USB Mass Storage"
 msgstr "Armazenamento em massa USB"
 
 msgid "USB Hub"
-msgstr ""
+msgstr "Hub USB"
 
 msgid "Mount folder as a temporary floppy"
 msgstr "Montar pasta como um disquete temporário"
@@ -6330,6 +6367,9 @@ msgstr "Desligado (renderizador CPU)"
 
 msgid "Video capture"
 msgstr "Captura de vídeo"
+
+msgid "Video capture:"
+msgstr "Captura de vídeo:"
 
 msgid "Direct V-Port input"
 msgstr "Entrada Direct V-Port"

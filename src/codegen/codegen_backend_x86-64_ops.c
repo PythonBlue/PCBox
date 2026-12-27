@@ -320,6 +320,11 @@ host_x86_AND32_REG_REG(codeblock_t *block, int dst_reg, int src_reg)
     add_rex_if_needed(block, 0, src_reg, 0, dst_reg);
     codegen_addbyte2(block, 0x21, modrm_reg_reg(src_reg, dst_reg)); /*AND dst_reg, src_reg*/
 }
+void
+host_x86_AND64_REG_REG(codeblock_t *block, int dst_reg, int src_reg)
+{
+    emit_rr(block, 0, 1, 0, 1, 0x21, src_reg, dst_reg); /*AND dst_reg, src_reg (64-bit)*/
+}
 
 void
 host_x86_CALL(codeblock_t *block, void *p)

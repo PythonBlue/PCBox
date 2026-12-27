@@ -1038,6 +1038,21 @@ msgstr "Głowice:"
 msgid "Cylinders:"
 msgstr "Cylindry:"
 
+msgid "Sector size:"
+msgstr ""
+
+msgid "Sector size in bytes"
+msgstr ""
+
+msgid "256-byte sector images are only offered on PC-98 machines"
+msgstr ""
+
+msgid "PC-9801-27 uses 256-byte sectors for SASI hard disks"
+msgstr ""
+
+msgid "Image creation on this interface uses 512-byte sectors"
+msgstr ""
+
 msgid "Size (MB):"
 msgstr "Rozmiar (MB):"
 
@@ -1107,11 +1122,14 @@ msgstr "CD-ROM:"
 msgid "MO drives"
 msgstr "Napędy MO"
 
+msgid "MO:"
+msgstr "MO:"
+
 msgid "MD DATA drives"
 msgstr "Napędy MD DATA"
 
-msgid "MO:"
-msgstr "MO:"
+msgid "MD DATA:"
+msgstr "MD DATA:"
 
 msgid "Removable disk drives"
 msgstr "Stacje dysków wymiennych"
@@ -1400,8 +1418,8 @@ msgstr "&Wysuń kartę CompactFlash"
 msgid "Could not use %1 as a CompactFlash image."
 msgstr "Nie udało się użyć pliku %1 jako obrazu karty CompactFlash."
 
-msgid "PCMCIA"
-msgstr "PCMCIA"
+msgid "PCMCIA:"
+msgstr "PCMCIA:"
 
 msgid "PC Card bridge:"
 msgstr ""
@@ -1574,6 +1592,9 @@ msgstr "Żaden"
 msgid "%1 MB (CHS: %2, %3, %4)"
 msgstr "%1 MB (CHS: %2, %3, %4)"
 
+msgid " (%1 MB, CHS: %2, %3, %4)"
+msgstr " (%1 MB, CHS: %2, %3, %4)"
+
 msgid "Floppy %1 (%2): %3"
 msgstr "Dyskietka %1 (%2): %3"
 
@@ -1618,6 +1639,9 @@ msgstr "MD DATA %1 (%2): %3"
 
 msgid "Welcome to PCBox!"
 msgstr "Witamy w PCBoxie!"
+
+msgid "<html><head/><body><h1>Welcome to 86Box!</h1><p>To get started, <a href=\"#newmachine\">create a new machine</a>.</p></body></html>"
+msgstr ""
 
 msgid "Internal device"
 msgstr "Urządzenie wewnętrzne"
@@ -4531,6 +4555,9 @@ msgstr "Robocza"
 msgid "(Near) Letter"
 msgstr "(Niemal) Listowa"
 
+msgid "Draft font"
+msgstr ""
+
 msgid "Auto LF"
 msgstr "Automatyczny LF"
 
@@ -6435,6 +6462,9 @@ msgstr ""
 
 msgid "Video capture"
 msgstr "Przechwytywanie wideo"
+
+msgid "Video capture:"
+msgstr "Przechwytywanie wideo:"
 
 msgid "Direct V-Port input"
 msgstr ""

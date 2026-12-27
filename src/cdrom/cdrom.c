@@ -1158,13 +1158,15 @@ track_type_is_valid(UNUSED(const cdrom_t *dev), const int type, const int flags,
 }
 
 static int
-read_audio(cdrom_t *dev, const uint32_t lba, uint8_t *b)
+read_audio(cdrom_t *dev, const uint32_t lba, const int cdrom_sector_flags, uint8_t *b)
 {
     const int ret = read_data(dev, lba, 0);
 
-    memcpy(b, dev->raw_buffer[dev->cur_buf], 2352);
-
-    dev->cdrom_sector_size = 2352;
+    if ((cdrom_sector_flags & 0xf8) != 0) {
+        memcpy(b, dev->raw_buffer[dev->cur_buf], 2352);
+        dev->cdrom_sector_size = 2352;
+    } else
+        dev->cdrom_sector_size = 0;
 
     return ret;
 }
@@ -3714,7 +3716,7 @@ cdrom_readsector_raw(cdrom_t *dev, uint8_t *buffer, const int sector, const int 
                                          cdrom_sector_flags, 1, 0x00))
                     ret = 0;
                 else
-                    ret = read_audio(dev, lba, temp_b);
+                    ret = read_audio(dev, lba, cdrom_sector_flags, temp_b);
             } else {
                 ret = read_data(dev, lba, 1);
 
@@ -3819,7 +3821,7 @@ cdrom_read_dvd_structure(const cdrom_t *dev, const uint8_t layer, const uint8_t 
 #ifdef IS_TEST
             ret   = -1;
 #else
-            ret   = -(SENSE_ILLEGAL_REQUEST << 16) | (ASC_INCOMPATIBLE_FORMAT << 8);
+            ret   = CDROM_DVD_STRUCTURE_ERROR(SENSE_ILLEGAL_REQUEST, ASC_INCOMPATIBLE_FORMAT);
 #endif
         } else if ((dev->ops != NULL) && (dev->ops->read_dvd_structure != NULL))
             ret   = dev->ops->read_dvd_structure(dev->local, layer, format, buffer, info);
@@ -3837,7 +3839,7 @@ cdrom_read_dvd_structure(const cdrom_t *dev, const uint8_t layer, const uint8_t 
 #ifdef IS_TEST
                 ret   = -1;
 #else
-                ret   = -(SENSE_ILLEGAL_REQUEST << 16) | (ASC_INV_FIELD_IN_CMD_PACKET << 8);
+                ret   = CDROM_DVD_STRUCTURE_ERROR(SENSE_ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);
 #endif
             } else {
                 if (total_sectors == 0) {
@@ -3845,7 +3847,7 @@ cdrom_read_dvd_structure(const cdrom_t *dev, const uint8_t layer, const uint8_t 
 #ifdef IS_TEST
                     ret   = -1;
 #else
-                    ret   = -(SENSE_NOT_READY << 16) | (ASC_MEDIUM_NOT_PRESENT << 8);
+                    ret   = CDROM_DVD_STRUCTURE_ERROR(SENSE_NOT_READY, ASC_MEDIUM_NOT_PRESENT);
 #endif
                 } else {
                     buffer[4] = 0x01;    /* DVD-ROM, part version 1. */
@@ -3942,7 +3944,7 @@ cdrom_read_dvd_structure(const cdrom_t *dev, const uint8_t layer, const uint8_t 
 #ifdef IS_TEST
             ret   = -1;
 #else
-            ret   = -(SENSE_ILLEGAL_REQUEST << 16) | (ASC_INV_FIELD_IN_CMD_PACKET << 8);
+            ret   = CDROM_DVD_STRUCTURE_ERROR(SENSE_ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);
 #endif
             break;
     }
@@ -5193,6 +5195,10 @@ cdrom_get_data_block_size(int data_block_type)
     int block_size      = 0;
 
     switch (data_block_type) {
+        case 0x40:
+            /* SAO lead-in, of which the host only sends the 96-byte sub-channel. */
+            block_size = 96;
+            break;
         case 0:
             block_size = 2352;
             break;
@@ -5239,6 +5245,9 @@ cdrom_get_data_block_size_sao(int data_block_type)
     if (data_block_type & 0x20)
         block_size = 2352;
     else  switch (data_block_type) {
+        case 0x40:
+            block_size = 96;
+            break;
         case 0:
             block_size = 2352;
             break;

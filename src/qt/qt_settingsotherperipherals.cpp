@@ -204,10 +204,6 @@ SettingsOtherPeripherals::SettingsOtherPeripherals(QWidget *parent)
 {
     ui->setupUi(this);
 
-    /* The PC Card controller and its sockets, a tab of its own. */
-    pcmcia = new SettingsPcmcia(this);
-    ui->tabWidgetSound->addTab(pcmcia, QIcon(":/settings/qt/icons/pcmcia.ico"), tr("PCMCIA"));
-
     /* Memory expansion cards: one shared set of four slots, fed from the
        ISA board list (isamem) on ISA machines and from the MCA board list
        (mcamem) on MCA machines. */
@@ -343,7 +339,6 @@ SettingsOtherPeripherals::onCurrentMachineChanged(int machineId)
     }
 
     this->machineId = machineId;
-    pcmcia->onCurrentMachineChanged(machineId);
 
     bool machineHasIsa          = (machine_has_bus(machineId, MACHINE_BUS_ISA) > 0);
     bool machineHasIsaOrSidecar = hasIsaOrSidecarBus(machineId);
@@ -535,13 +530,7 @@ SettingsOtherPeripherals::changed()
     has_changed |= vfioChanged();
 #endif
 
-    return (has_changed ? (SETTINGS_CHANGED | SETTINGS_REQUIRE_HARD_RESET) : 0) | pcmcia->changed();
-}
-
-int
-SettingsOtherPeripherals::pcmciaCard(int s) const
-{
-    return pcmcia->socketCard(s);
+    return has_changed ? (SETTINGS_CHANGED | SETTINGS_REQUIRE_HARD_RESET) : 0;
 }
 
 void
@@ -552,7 +541,6 @@ SettingsOtherPeripherals::restore()
 void
 SettingsOtherPeripherals::save(int soft)
 {
-    pcmcia->save(soft);
     if (soft)
         return;
 

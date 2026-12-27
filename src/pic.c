@@ -381,6 +381,13 @@ pic_update_pending_at(void)
                 pic.irr &= ~(1 << slave->master_irq);
         }
 
+        /* A master that has not been programmed since the reset doesn't
+           hold a timer tick that came in meanwhile: the PIT runs across a
+           soft reset, and the tick would reach the BIOS before it has set
+           the controllers up. */
+        if (pic.icw1 == 0x00)
+            pic.irr &= ~0x01;
+
         pic.int_pending = (find_best_interrupt(&pic) != -1);
         if (pic.int_pending)
             mem_chain_break(); /* a chain leaves for the loop to take it */
@@ -1306,8 +1313,11 @@ picint_lines(uint16_t num, int level, int set, uint8_t *irq_state, int to_ioapic
                             apic_lines |= w;
                     }
                 }
-                if (!pic_level_triggered(dev, b) ||
-                    (((!!*irq_state) != !!set) && (dev->lines[b] == (!!set))))
+                /* On an edge-triggered line, a source that does not hold it has
+                   nothing to lower: that would take back another's request. */
+                if (pic_level_triggered(dev, b) ?
+                    (((!!*irq_state) != !!set) && (dev->lines[b] == (!!set))) :
+                    (set || *irq_state))
                     lines |= w;
             }
         }

@@ -1045,6 +1045,21 @@ msgstr "Lukupäät:"
 msgid "Cylinders:"
 msgstr "Sylinterit:"
 
+msgid "Sector size:"
+msgstr ""
+
+msgid "Sector size in bytes"
+msgstr ""
+
+msgid "256-byte sector images are only offered on PC-98 machines"
+msgstr ""
+
+msgid "PC-9801-27 uses 256-byte sectors for SASI hard disks"
+msgstr ""
+
+msgid "Image creation on this interface uses 512-byte sectors"
+msgstr ""
+
 msgid "Size (MB):"
 msgstr "Koko (Mt):"
 
@@ -1114,11 +1129,14 @@ msgstr "CD-ROM:"
 msgid "MO drives"
 msgstr "Magneettisoptiset asemat (MO)"
 
+msgid "MO:"
+msgstr "MO:"
+
 msgid "MD DATA drives"
 msgstr "MD DATA-asemat"
 
-msgid "MO:"
-msgstr "MO:"
+msgid "MD DATA:"
+msgstr "MD DATA:"
 
 msgid "Removable disk drives"
 msgstr "Irrotettavat levyasemat"
@@ -1413,8 +1431,8 @@ msgstr "&Poista CompactFlash-muistikortti"
 msgid "Could not use %1 as a CompactFlash image."
 msgstr "Tiedostoa %1 ei voitu käyttää CompactFlash-levykuvana."
 
-msgid "PCMCIA"
-msgstr ""
+msgid "PCMCIA:"
+msgstr "PCMCIA:"
 
 msgid "PC Card bridge:"
 msgstr "PC Card-silta:"
@@ -1588,6 +1606,9 @@ msgstr "Ei mikään"
 msgid "%1 MB (CHS: %2, %3, %4)"
 msgstr "%1 Mt (CHS: %2, %3, %4)"
 
+msgid " (%1 MB, CHS: %2, %3, %4)"
+msgstr " (%1 Mt, CHS: %2, %3, %4)"
+
 msgid "Floppy %1 (%2): %3"
 msgstr "Levyke %1 (%2): %3"
 
@@ -1632,6 +1653,9 @@ msgstr ""
 
 msgid "Welcome to 86Box!"
 msgstr "Tervetuloa 86Boxiin!"
+
+msgid "<html><head/><body><h1>Welcome to 86Box!</h1><p>To get started, <a href=\"#newmachine\">create a new machine</a>.</p></body></html>"
+msgstr ""
 
 msgid "Internal device"
 msgstr "Sisäinen laite"
@@ -4540,6 +4564,9 @@ msgstr "Luonnos"
 msgid "(Near) Letter"
 msgstr "(Near) Letter"
 
+msgid "Draft font"
+msgstr ""
+
 msgid "Auto LF"
 msgstr "Automaattinen LF"
 
@@ -4822,10 +4849,10 @@ msgstr "Anna tavun arvo heksalukuna väliltä 00–FF."
 msgid "Filled %1 of %2 bytes with %3 (%4 were not writable RAM or video memory)."
 msgstr ""
 "Arvolla %3 täytettyjä tavuja: %1/%2. Täyttämättä jäi %4 (vain RAM- ja "
-"näyttömuistiin voi kirjoittaa)"
+"näyttömuistiin voi kirjoittaa)."
 
 msgid " Selected: %1 bytes (%2 were skipped)."
-msgstr " – koko valinnan pituus oli %1 tavua, joista %2 ohitettiin"
+msgstr " Koko valinnan pituus oli %1 tavua, joista %2 ohitettiin."
 
 msgid "Edit byte"
 msgstr "Muokkaa tavua"
@@ -5047,7 +5074,7 @@ msgid "Stopped."
 msgstr "Suoritus pysähtyi."
 
 msgid "Stepping…"
-msgstr "Suoritustapa: askel kerrallaan."
+msgstr "Askelletaan…"
 
 msgid "Running."
 msgstr "Suoritustapa: jatkuva."
@@ -6485,6 +6512,9 @@ msgstr "Pois (suoritin renderöi)"
 
 msgid "Video capture"
 msgstr "Videokaappaus"
+
+msgid "Video capture:"
+msgstr ""
 
 msgid "Direct V-Port input"
 msgstr "Suora V-Port-tulo"

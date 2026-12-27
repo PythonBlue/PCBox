@@ -34,9 +34,6 @@ add_library(chipset OBJECT
     ali1409.c
     amd751.c
     asus48625.c
-    headland.c
-    ims8848.c
-    intel_82335.c
     compaq.c
     compaq_386.c
     contaq_82c59x.c

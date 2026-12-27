@@ -24,6 +24,8 @@
 #include <math.h>
 #ifdef __aarch64__
 #    include <arm_neon.h>
+#elif defined(__x86_64__)
+#    include <tmmintrin.h>
 #endif
 #define HAVE_STDARG_H
 #include <86box/86box.h>
@@ -683,23 +685,8 @@ banshee_vmi_build_synth_frame(banshee_t *banshee, const video_input_frame_t *rea
             }
 
             /* Untuned RF static: 2-pixel UYVY snow with a drifting horizontal hum bar. */
-            const unsigned bar_dist = (y + height - banshee->vmi_snow_bar_y) % height;
-            const int      hum_bias = (bar_dist < 18u) ? -28 : 0;
-            for (unsigned p = 0; p < pairs; ++p) {
-                const uint32_t r  = banshee_vmi_rng(banshee);
-                int            y0 = 36 + (int) (r & 0xbfu) + hum_bias;
-                int            y1 = 36 + (int) ((r >> 8) & 0xbfu) + hum_bias;
-                if (y0 < 16) y0 = 16;
-                if (y0 > 235) y0 = 235;
-                if (y1 < 16) y1 = 16;
-                if (y1 > 235) y1 = 235;
-                const int u = 128 + (((int) ((r >> 16) & 0x1fu)) - 16);
-                const int v = 128 + (((int) ((r >> 24) & 0x1fu)) - 16);
-                dst[p * 4u + 0] = (uint8_t) u;
-                dst[p * 4u + 1] = (uint8_t) y0;
-                dst[p * 4u + 2] = (uint8_t) v;
-                dst[p * 4u + 3] = (uint8_t) y1;
-            }
+            video_input_fill_snow_line(&banshee->vmi_noise_rng, dst, width, y, height,
+                                       banshee->vmi_snow_bar_y, 18u, false);
         }
     } else {
         /* Channel-switch / input-switch lock-in trouble over a live signal:
@@ -1164,9 +1151,9 @@ banshee_conv_16to32(svga_t* svga, uint16_t color, UNUSED(uint8_t bpp))
     }
 
     if (svga->lut_map) {
-        uint8_t b = getcolr(svga->pallook[src_b]);
+        uint8_t b = getcolb(svga->pallook[src_b]);
         uint8_t g = getcolg(svga->pallook[src_g]);
-        uint8_t r = getcolb(svga->pallook[src_r]);
+        uint8_t r = getcolr(svga->pallook[src_r]);
         ret = (video_16to32[color] & 0xFF000000) | makecol(r, g, b);
     } else
         ret = video_16to32[color];
@@ -1178,15 +1165,15 @@ banshee_conv_16to32(svga_t* svga, uint16_t color, UNUSED(uint8_t bpp))
    32 for blue, 64 for green, 32 for red. NULL if the palette is linear, as each
    entry is then just the bits that select it. */
 static const uint32_t *
-banshee_565_lut(uint32_t *lut, const uint32_t *pal, const bool swap_rb)
+banshee_565_lut(uint32_t *lut, const uint32_t *pal)
 {
     uint32_t diff = 0;
 
     for (uint32_t i = 0; i < 32; i++) {
         const uint32_t color = pal[i << 3];
 
-        lut[i]      = swap_rb ? getcolr(color) : getcolb(color);
-        lut[96 + i] = (swap_rb ? getcolb(color) : getcolr(color)) << 16;
+        lut[i]      = getcolb(color);
+        lut[96 + i] = getcolr(color) << 16;
         diff |= (lut[i] ^ (i << 3)) | (lut[96 + i] ^ (i << 19));
     }
     for (uint32_t i = 0; i < 64; i++) {
@@ -1227,6 +1214,65 @@ banshee_565_to_32_neon(uint32_t *dst, const uint8_t *src, const int count, const
 
     return x;
 }
+#elif defined(__x86_64__)
+/* As the NEON version, with SSSE3 if the processor has it. PSHUFB looks up 16
+   bytes and gives 0 for a negative index, so each part of a table is XORed with
+   the one before it and the results are XORed. */
+__attribute__((target("ssse3"))) static int
+banshee_565_to_32_ssse3(uint32_t *dst, const uint8_t *src, const int count, const uint32_t *lut, const uint32_t alpha)
+{
+    const __m128i mask_b = _mm_set1_epi16(0x1f);
+    const __m128i mask_g = _mm_set1_epi16(0x3f);
+    const __m128i sub    = _mm_set1_epi8(16);
+    const __m128i a      = _mm_set1_epi8(alpha >> 24);
+    __m128i       table[8]; /* 2 for blue, 4 for green, 2 for red */
+    int           x;
+
+    for (int i = 0; i < 8; i++) {
+        const __m128i shift = _mm_cvtsi32_si128((i < 2) ? 0 : ((i < 6) ? 8 : 16));
+        __m128i       part[4];
+
+        for (int j = 0; j < 4; j++)
+            part[j] = _mm_srl_epi32(_mm_loadu_si128((const __m128i *) &lut[(i * 16) + (j * 4)]), shift);
+        table[i] = _mm_packus_epi16(_mm_packs_epi32(part[0], part[1]), _mm_packs_epi32(part[2], part[3]));
+    }
+    table[1] = _mm_xor_si128(table[1], table[0]);
+    table[5] = _mm_xor_si128(table[5], table[4]);
+    table[4] = _mm_xor_si128(table[4], table[3]);
+    table[3] = _mm_xor_si128(table[3], table[2]);
+    table[7] = _mm_xor_si128(table[7], table[6]);
+
+    for (x = 0; (x + 16) <= count; x += 16) {
+        const __m128i c0 = _mm_loadu_si128((const __m128i *) &src[x * 2]);
+        const __m128i c1 = _mm_loadu_si128((const __m128i *) &src[(x * 2) + 16]);
+        __m128i       b  = _mm_packus_epi16(_mm_and_si128(c0, mask_b), _mm_and_si128(c1, mask_b));
+        __m128i       g  = _mm_packus_epi16(_mm_and_si128(_mm_srli_epi16(c0, 5), mask_g), _mm_and_si128(_mm_srli_epi16(c1, 5), mask_g));
+        __m128i       r  = _mm_packus_epi16(_mm_srli_epi16(c0, 11), _mm_srli_epi16(c1, 11));
+        __m128i       index;
+        __m128i       bg;
+        __m128i       ra;
+
+        b     = _mm_xor_si128(_mm_shuffle_epi8(table[0], b), _mm_shuffle_epi8(table[1], _mm_sub_epi8(b, sub)));
+        r     = _mm_xor_si128(_mm_shuffle_epi8(table[6], r), _mm_shuffle_epi8(table[7], _mm_sub_epi8(r, sub)));
+        index = g;
+        g     = _mm_shuffle_epi8(table[2], index);
+        for (int i = 3; i < 6; i++) {
+            index = _mm_sub_epi8(index, sub);
+            g     = _mm_xor_si128(g, _mm_shuffle_epi8(table[i], index));
+        }
+
+        bg = _mm_unpacklo_epi8(b, g);
+        ra = _mm_unpacklo_epi8(r, a);
+        _mm_storeu_si128((__m128i *) &dst[x], _mm_unpacklo_epi16(bg, ra));
+        _mm_storeu_si128((__m128i *) &dst[x + 4], _mm_unpackhi_epi16(bg, ra));
+        bg = _mm_unpackhi_epi8(b, g);
+        ra = _mm_unpackhi_epi8(r, a);
+        _mm_storeu_si128((__m128i *) &dst[x + 8], _mm_unpacklo_epi16(bg, ra));
+        _mm_storeu_si128((__m128i *) &dst[x + 12], _mm_unpackhi_epi16(bg, ra));
+    }
+
+    return x;
+}
 #endif
 
 /* Without a table the compiler can vectorize the loop. */
@@ -1240,6 +1286,9 @@ banshee_565_to_32(uint32_t *restrict dst, const uint8_t *restrict src, const int
 
 #ifdef __aarch64__
         x = banshee_565_to_32_neon(dst, src, count, lut, alpha);
+#elif defined(__x86_64__)
+        if ((count >= 16) && __builtin_cpu_supports("ssse3"))
+            x = banshee_565_to_32_ssse3(dst, src, count, lut, alpha);
 #endif
         for (; x < count; x++) {
             memcpy(&c, &src[x * 2], 2);
@@ -1284,7 +1333,7 @@ banshee_render_16bpp_tiled(svga_t *svga)
 
             if (svga->lut_map) {
                 if (!drawn)
-                    lut = banshee_565_lut(lut_buf, &svga->pallook[(banshee->vidProcCfg & VIDPROCCFG_DESKTOP_CLUT_SEL) ? 256 : 0], true);
+                    lut = banshee_565_lut(lut_buf, &svga->pallook[(banshee->vidProcCfg & VIDPROCCFG_DESKTOP_CLUT_SEL) ? 256 : 0]);
                 banshee_565_to_32(p, vram_p, 64, lut, 0xff000000);
             } else {
                 for (uint8_t xx = 0; xx < 64; xx++)
@@ -1845,7 +1894,9 @@ banshee_status(banshee_t *banshee)
     int           fifo_entries = FIFO_ENTRIES;
     int           swap_count   = voodoo->swap_count;
     int           written      = voodoo->cmd_written + voodoo->cmd_written_fifo;
-    int           busy         = (written - voodoo->cmd_read) || (voodoo->cmdfifo_depth_rd != voodoo->cmdfifo_depth_wr) || (voodoo->cmdfifo_depth_rd_2 != voodoo->cmdfifo_depth_wr_2) || voodoo_any_render_thread_busy(voodoo) || voodoo->voodoo_busy;
+    /* What waits in the register FIFO counts too: until its thread wakes up,
+       voodoo_busy is still 0 and a queued 2D command would read as done. */
+    int           busy         = (written - voodoo->cmd_read) || !FIFO_EMPTY || (voodoo->cmdfifo_depth_rd != voodoo->cmdfifo_depth_wr) || (voodoo->cmdfifo_depth_rd_2 != voodoo->cmdfifo_depth_wr_2) || voodoo_any_render_thread_busy(voodoo) || voodoo->voodoo_busy;
     uint32_t      ret          = 0;
 
     if (fifo_entries < 0x20)
@@ -2207,7 +2258,10 @@ banshee_cmd_read(banshee_t *banshee, uint32_t addr)
             break;
 
         default:
-            fatal("Unknown banshee_cmd_read 0x%08x (reg 0x%03x)\n", addr, addr & 0x1fc);
+            /* Reserved and unimplemented registers read as all ones rather than stopping the
+               emulator: the ABIT BX6's BIOS setup reads 0x018 with a Voodoo3 fitted. */
+            banshee_log("Unknown banshee_cmd_read 0x%08x (reg 0x%03x)\n", addr, addr & 0x1fc);
+            break;
     }
 
     return ret;
@@ -2715,7 +2769,6 @@ banshee_reg_writel(uint32_t addr, uint32_t val, void *priv)
 
         case 0x0600000:
         case 0x0700000: /*TMU0 Texture download*/
-            voodoo->tex_count++;
             voodoo_queue_command(voodoo, (addr & 0x1ffffc) | FIFO_WRITEL_TEX, val);
             break;
 
@@ -2743,11 +2796,28 @@ banshee_reg_writel(uint32_t addr, uint32_t val, void *priv)
     }
 }
 
+/* A linear frame buffer read gets no data until the card is done with what it
+   was given (voodoo_wait_for_fifo_idle()). The command FIFO's own memory is
+   left out: drivers read it back while they fill it. */
+static void
+banshee_read_wait(voodoo_t *voodoo, uint32_t addr)
+{
+    if (FIFO_EMPTY && (voodoo->cmdfifo_depth_rd == voodoo->cmdfifo_depth_wr) &&
+        (voodoo->cmdfifo_depth_rd_2 == voodoo->cmdfifo_depth_wr_2) && !voodoo->voodoo_busy &&
+        !RENDER_VOODOO_BUSY(voodoo, 0) && !RENDER_VOODOO_BUSY(voodoo, 1) &&
+        !RENDER_VOODOO_BUSY(voodoo, 2) && !RENDER_VOODOO_BUSY(voodoo, 3))
+        return;
+    if ((voodoo->cmdfifo_enabled && (addr >= voodoo->cmdfifo_base) && (addr < voodoo->cmdfifo_end)) ||
+        (voodoo->cmdfifo_enabled_2 && (addr >= voodoo->cmdfifo_base_2) && (addr < voodoo->cmdfifo_end_2)))
+        return;
+    voodoo_wait_for_fifo_idle(voodoo);
+}
+
 static uint8_t
 banshee_read_linear(uint32_t addr, void *priv)
 {
     banshee_t      *banshee = (banshee_t *) priv;
-    const voodoo_t *voodoo  = banshee->voodoo;
+    voodoo_t       *voodoo  = banshee->voodoo;
     const svga_t   *svga    = &banshee->svga;
 
     cycles -= voodoo->read_time;
@@ -2756,6 +2826,7 @@ banshee_read_linear(uint32_t addr, void *priv)
         return rom_read(addr & (banshee->bios_rom.sz - 1), &banshee->bios_rom);
     }
     addr &= svga->decode_mask;
+    banshee_read_wait(voodoo, addr);
     if (addr >= voodoo->tile_base) {
         int x;
         int y;
@@ -2785,7 +2856,7 @@ static uint16_t
 banshee_read_linear_w(uint32_t addr, void *priv)
 {
     banshee_t      *banshee = (banshee_t *) priv;
-    const voodoo_t *voodoo  = banshee->voodoo;
+    voodoo_t       *voodoo  = banshee->voodoo;
     svga_t         *svga    = &banshee->svga;
 
     if (addr & 1)
@@ -2796,6 +2867,7 @@ banshee_read_linear_w(uint32_t addr, void *priv)
         return rom_readw(addr & (banshee->bios_rom.sz - 1), &banshee->bios_rom);
     }
     addr &= svga->decode_mask;
+    banshee_read_wait(voodoo, addr);
     if (addr >= voodoo->tile_base) {
         int x;
         int y;
@@ -2825,7 +2897,7 @@ static uint32_t
 banshee_read_linear_l(uint32_t addr, void *priv)
 {
     banshee_t      *banshee = (banshee_t *) priv;
-    const voodoo_t *voodoo  = banshee->voodoo;
+    voodoo_t       *voodoo  = banshee->voodoo;
     svga_t         *svga    = &banshee->svga;
 
     if (addr & 3)
@@ -2837,6 +2909,7 @@ banshee_read_linear_l(uint32_t addr, void *priv)
         return rom_readl(addr & (banshee->bios_rom.sz - 1), &banshee->bios_rom);
     }
     addr &= svga->decode_mask;
+    banshee_read_wait(voodoo, addr);
     if (addr >= voodoo->tile_base) {
         int x;
         int y;
@@ -3161,7 +3234,7 @@ banshee_overlay_line_565(const svga_t *svga, uint32_t *buf, const uint8_t *src, 
     const uint32_t  *lut = NULL;
 
     if (!(banshee->vidProcCfg & VIDPROCCFG_OVERLAY_CLUT_BYPASS))
-        lut = banshee_565_lut(lut_buf, &svga->pallook[(banshee->vidProcCfg & VIDPROCCFG_OVERLAY_CLUT_SEL) ? 256 : 0], false);
+        lut = banshee_565_lut(lut_buf, &svga->pallook[(banshee->vidProcCfg & VIDPROCCFG_OVERLAY_CLUT_SEL) ? 256 : 0]);
 
     if (!(banshee->vidProcCfg & VIDPROCCFG_OVERLAY_TILE)) {
         banshee_565_to_32(buf, src, count, lut, 0);
@@ -3894,7 +3967,6 @@ banshee_vsync_callback(svga_t *svga)
         voodoo->retrace_count = 0;
         banshee_set_overlay_addr(banshee, voodoo->swap_offset);
         thread_set_event(voodoo->wake_fifo_thread);
-        voodoo->frame_count++;
     } else
         thread_release_mutex(voodoo->swap_mutex);
 

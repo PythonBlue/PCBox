@@ -1012,6 +1012,21 @@ msgstr "Hlavy:"
 msgid "Cylinders:"
 msgstr "Cylindry:"
 
+msgid "Sector size:"
+msgstr ""
+
+msgid "Sector size in bytes"
+msgstr ""
+
+msgid "256-byte sector images are only offered on PC-98 machines"
+msgstr ""
+
+msgid "PC-9801-27 uses 256-byte sectors for SASI hard disks"
+msgstr ""
+
+msgid "Image creation on this interface uses 512-byte sectors"
+msgstr ""
+
 msgid "Size (MB):"
 msgstr "Velikost (MB):"
 
@@ -1081,11 +1096,14 @@ msgstr "CD-ROM:"
 msgid "MO drives"
 msgstr "Magnetooptické jednotky"
 
+msgid "MO:"
+msgstr "Magnetooptické jednotky:"
+
 msgid "MD DATA drives"
 msgstr ""
 
-msgid "MO:"
-msgstr "Magnetooptické jednotky:"
+msgid "MD DATA:"
+msgstr "MD DATA:"
 
 msgid "Removable disk drives"
 msgstr "Jednotky vyměnitelných disků"
@@ -1383,8 +1401,8 @@ msgstr ""
 msgid "Could not use %1 as a CompactFlash image."
 msgstr ""
 
-msgid "PCMCIA"
-msgstr ""
+msgid "PCMCIA:"
+msgstr "PCMCIA:"
 
 msgid "PC Card bridge:"
 msgstr ""
@@ -1561,6 +1579,9 @@ msgstr "Žádné"
 msgid "%1 MB (CHS: %2, %3, %4)"
 msgstr "%1 MB (CHS: %2, %3, %4)"
 
+msgid " (%1 MB, CHS: %2, %3, %4)"
+msgstr " (%1 MB, CHS: %2, %3, %4)"
+
 msgid "Floppy %1 (%2): %3"
 msgstr "Disketová jednotka %1 (%2): %3"
 
@@ -1615,6 +1636,9 @@ msgstr ""
 
 msgid "Welcome to PCBox!"
 msgstr "Vítejte v programu PCBox!"
+
+msgid "<html><head/><body><h1>Welcome to 86Box!</h1><p>To get started, <a href=\"#newmachine\">create a new machine</a>.</p></body></html>"
+msgstr ""
 
 msgid "Internal device"
 msgstr "Integrované zařízení"
@@ -4593,6 +4617,9 @@ msgstr "Koncept"
 msgid "(Near) Letter"
 msgstr "(Téměř) dopisová"
 
+msgid "Draft font"
+msgstr ""
+
 msgid "Auto LF"
 msgstr "Automatický posun řádku"
 
@@ -6411,6 +6438,9 @@ msgid "Off (CPU renderer)"
 msgstr ""
 
 msgid "Video capture"
+msgstr ""
+
+msgid "Video capture:"
 msgstr ""
 
 msgid "Direct V-Port input"

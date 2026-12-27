@@ -23,9 +23,8 @@
 #    include "codegen_backend_x86-64_ops.h"
 #    include "codegen_backend_x86-64_ops_helpers.h"
 #    include "codegen_backend_x86-64_ops_sse.h"
+#    include "codegen_ir.h"
 #    include "codegen_ir_defs.h"
-#    include "codegen_allocator.h"
-#    include "codegen_backend_x86-64_ops_helpers.h"
 
 #    define STACK_ARG0        (0)
 #    define STACK_ARG1        (4)
@@ -2842,6 +2841,7 @@ typedef struct mem_slow_t {
     uint32_t            *miss_p;
     void                *ret;
     void                *rout;
+    void                *late; /*codegen_mem_late_rout, or NULL*/
     codegen_lazy_list_t *lazy;
     int                  kind;
     int                  dest_reg;
@@ -2964,6 +2964,7 @@ codegen_mem_slow_add(codeblock_t *block, uop_t *uop, uint32_t *misaligned_p, uin
     slow->misaligned_p = misaligned_p;
     slow->miss_p       = miss_p;
     slow->rout         = rout;
+    slow->late         = codegen_mem_late_rout(rout, uop);
     slow->lazy         = codegen_lazy_site;
     slow->kind         = kind;
     slow->dest_reg     = dest_reg;
@@ -3062,7 +3063,7 @@ codegen_mem_load(codeblock_t *block, uop_t *uop, int kind, int dest_reg, void *r
 
     host_x86_MOV32_REG_REG(block, REG_ECX, REG_ESI);
     host_x86_SHR32_IMM(block, REG_ESI, 12);
-    host_x86_MOV64_REG_TABLE_INDEX(block, REG_RSI, REG_RDI, readlookup2, REG_RSI);
+    host_x86_MOV64_REG_TABLE_INDEX(block, REG_RSI, REG_RDI, (uop->late_limits & LATE_LIMIT_LOW) ? readlookup2_hi : readlookup2, REG_RSI);
     if (mem_access_size(kind) != 1) {
         host_x86_TEST8_REG_IMM(block, REG_ECX, mem_access_size(kind) - 1);
         misaligned_p = host_x86_JNZ_long(block);
@@ -3097,7 +3098,7 @@ codegen_mem_store(codeblock_t *block, uop_t *uop, int kind)
 
     host_x86_MOV32_REG_REG(block, REG_EDI, REG_ESI);
     host_x86_SHR32_IMM(block, REG_ESI, 12);
-    host_x86_MOV64_REG_TABLE_INDEX(block, REG_RSI, REG_R8, writelookup2, REG_RSI);
+    host_x86_MOV64_REG_TABLE_INDEX(block, REG_RSI, REG_R8, (uop->late_limits & LATE_LIMIT_LOW) ? writelookup2_hi : writelookup2, REG_RSI);
     if (mem_access_size(kind) != 1) {
         host_x86_TEST8_REG_IMM(block, REG_EDI, mem_access_size(kind) - 1);
         misaligned_p = host_x86_JNZ_long(block);
