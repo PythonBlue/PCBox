@@ -2928,10 +2928,18 @@ codegen_mem_slow(codeblock_t *block, const mem_slow_t *slow)
     jump_here(slow->miss_p);
     if (slow->sse_invalidate)
         host_x86_MOV32_BASE_OFFSET_IMM(block, REG_RSP, STACK_SSE_RECHECK, 1);
-    /* Scalar stores keep EDI = address and RSI = write lookup at both branches. */
-    if (!slow->store)
+    /*An access with a limit test left to make calls the routine behind it.
+      Otherwise a store goes to its routine's entry behind the writelookup2
+      load, which the block has just done: EDI = address and RSI = write
+      lookup at both branches*/
+    if (slow->late)
+        host_x86_CALL(block, slow->late);
+    else if (slow->store)
+        host_x86_CALL(block, codegen_mem_store_after_lookup[slow->kind]);
+    else {
         host_x86_MOV32_REG_REG(block, REG_ESI, REG_ECX);
-    host_x86_CALL(block, slow->rout);
+        host_x86_CALL(block, slow->rout);
+    }
     host_x86_TEST32_REG(block, REG_ESI, REG_ESI);
     codegen_exit_Jcc_add(block, slow->add, codegen_exit_rout, host_x86_JNZ_long, host_x86_JZ_long);
     if (!slow->store) {
@@ -3093,8 +3101,12 @@ codegen_mem_load(codeblock_t *block, uop_t *uop, int kind, int dest_reg, void *r
 static void
 codegen_mem_store(codeblock_t *block, uop_t *uop, int kind)
 {
-    uint32_t *misaligned_p = NULL;
-    uint32_t *miss_p;
+    void *const rout[]       = {
+        [MEM_B] = codegen_mem_store_byte, [MEM_W] = codegen_mem_store_word, [MEM_L] = codegen_mem_store_long,
+        [MEM_Q] = codegen_mem_store_quad, [MEM_SINGLE] = codegen_mem_store_single, [MEM_DOUBLE] = codegen_mem_store_double
+    };
+    uint32_t   *misaligned_p = NULL;
+    uint32_t   *miss_p;
 
     host_x86_MOV32_REG_REG(block, REG_EDI, REG_ESI);
     host_x86_SHR32_IMM(block, REG_ESI, 12);
@@ -3122,7 +3134,7 @@ codegen_mem_store(codeblock_t *block, uop_t *uop, int kind)
             host_x86_MOVQ_BASE_INDEX_XREG(block, REG_RSI, REG_RDI, REG_XMM_TEMP);
             break;
     }
-    codegen_mem_slow_add(block, uop, misaligned_p, miss_p, kind, -1, 1, codegen_mem_store_after_lookup[kind]);
+    codegen_mem_slow_add(block, uop, misaligned_p, miss_p, kind, -1, 1, rout[kind]);
 }
 
 static int

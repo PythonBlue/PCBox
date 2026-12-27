@@ -119,6 +119,27 @@ host_reg_def_t codegen_host_fp_reg_list[CODEGEN_HOST_FP_REGS] = {
     { REG_XMM3, HOST_REG_FLAG_VOLATILE},
     { REG_XMM4, HOST_REG_FLAG_VOLATILE},
     { REG_XMM5, HOST_REG_FLAG_VOLATILE},
+  /*XMM8-XMM15 need a REX prefix, so only fall back to them once XMM1-XMM7
+    are in use*/
+#    if _WIN64
+    { REG_XMM8,  0                     },
+    { REG_XMM9,  0                     },
+    { REG_XMM10, 0                     },
+    { REG_XMM11, 0                     },
+    { REG_XMM12, 0                     },
+    { REG_XMM13, 0                     },
+    { REG_XMM14, 0                     },
+    { REG_XMM15, 0                     }
+#    else
+    { REG_XMM8,  HOST_REG_FLAG_VOLATILE },
+    { REG_XMM9,  HOST_REG_FLAG_VOLATILE },
+    { REG_XMM10, HOST_REG_FLAG_VOLATILE },
+    { REG_XMM11, HOST_REG_FLAG_VOLATILE },
+    { REG_XMM12, HOST_REG_FLAG_VOLATILE },
+    { REG_XMM13, HOST_REG_FLAG_VOLATILE },
+    { REG_XMM14, HOST_REG_FLAG_VOLATILE },
+    { REG_XMM15, HOST_REG_FLAG_VOLATILE }
+#    endif
 };
 
 /*A misaligned load that stays inside its page and has a read lookup: what
@@ -753,17 +774,17 @@ build_loadstore_routines(codeblock_t *block)
     build_load_routine(block, 4, 0, 1);
 
     codegen_mem_store_byte = routine_start(block, 0x90);
-    build_store_routine(block, 1, 0);
+    codegen_mem_store_after_lookup[MEM_B] = build_store_routine(block, 1, 0);
     codegen_mem_store_word = routine_start(block, 0xf0);
-    build_store_routine(block, 2, 0);
+    codegen_mem_store_after_lookup[MEM_W] = build_store_routine(block, 2, 0);
     codegen_mem_store_long = routine_start(block, 0xf0);
-    build_store_routine(block, 4, 0);
+    codegen_mem_store_after_lookup[MEM_L] = build_store_routine(block, 4, 0);
     codegen_mem_store_quad = routine_start(block, 0xf0);
-    build_store_routine(block, 8, 0);
+    codegen_mem_store_after_lookup[MEM_Q] = build_store_routine(block, 8, 0);
     codegen_mem_store_single = routine_start(block, 0xf0);
-    build_store_routine(block, 4, 1);
+    codegen_mem_store_after_lookup[MEM_SINGLE] = build_store_routine(block, 4, 1);
     codegen_mem_store_double = routine_start(block, 0xf0);
-    build_store_routine(block, 8, 1);
+    codegen_mem_store_after_lookup[MEM_DOUBLE] = build_store_routine(block, 8, 1);
     void *const late[LATE_ROUTINES] = {
         codegen_mem_load_byte, codegen_mem_load_word, codegen_mem_load_long, codegen_mem_load_quad,
         codegen_mem_load_single, codegen_mem_load_double, codegen_mem_store_byte, codegen_mem_store_word,
@@ -1005,13 +1026,24 @@ rx_state(void *p)
 void *
 codegen_build_late_routine(codeblock_t *block, void *routine, int kind, int size)
 {
-    const x86seg *seg      = (kind == LATE_DS) ? &cpu_state.seg_ds : &cpu_state.seg_ss;
-    int           addr_reg = REG_EDI;
+    const x86seg *seg          = (kind == LATE_DS) ? &cpu_state.seg_ds : &cpu_state.seg_ss;
+    void *const   stores[]     = {
+        [MEM_B] = codegen_mem_store_byte, [MEM_W] = codegen_mem_store_word, [MEM_L] = codegen_mem_store_long,
+        [MEM_Q] = codegen_mem_store_quad, [MEM_SINGLE] = codegen_mem_store_single, [MEM_DOUBLE] = codegen_mem_store_double
+    };
+    void         *after_lookup = NULL;
+    int           addr_reg     = REG_ECX;
     int32_t      *fault[2];
     void         *entry;
 
-    if ((routine != codegen_mem_store_quad) && (routine != codegen_mem_store_single) && (routine != codegen_mem_store_double))
-        addr_reg = REG_ECX;
+    /*A load comes with its address in ECX. A store comes with it in EDI, its
+      write lookup in RSI and its data in ECX or XMM_TEMP*/
+    for (int c = 0; c < MEM_DQ; c++) {
+        if (routine == stores[c]) {
+            after_lookup = codegen_mem_store_after_lookup[c];
+            addr_reg     = REG_EDI;
+        }
+    }
 
     entry = routine_start(block, 0xa0);
     rx_rm(block, 0, 0, 0x3b, addr_reg, REG_RBP, rx_state((void *) &seg->limit_low));
@@ -1019,6 +1051,12 @@ codegen_build_late_routine(codeblock_t *block, void *routine, int kind, int size
     if (kind == LATE_SS_TOP) {
         rx_alu_ri(block, 0, 7, addr_reg, ~(size - 1));
         fault[1] = rx_jcc(block, RX_CC_A);
+    }
+    if (after_lookup) {
+        /*Above the pages the _hi table never holds the block's lookup was
+          the routine's own*/
+        rx_alu_ri(block, 0, 7, addr_reg, LOOKUP_HI_FIRST << 12);
+        rx_patch(rx_jcc(block, RX_CC_NB), after_lookup);
     }
     host_x86_MOV32_REG_REG(block, REG_ESI, addr_reg);
     host_x86_JMP(block, routine);
@@ -2590,11 +2628,11 @@ build_link_routine(codeblock_t *block, int is_short)
     rx_bytes(block, ret, 1);
     rx_patch(epilogue, rx_here());
 #        ifdef _WIN64
-    host_x86_MOVDQU_XREG_BASE_OFFSET(block, REG_XMM6, REG_RSP, CODEGEN_XMM6_SAVE);
-    host_x86_MOVDQU_XREG_BASE_OFFSET(block, REG_XMM7, REG_RSP, CODEGEN_XMM7_SAVE);
+    for (int reg = REG_XMM6; reg <= REG_XMM15; reg++)
+        host_x86_MOVDQU_XREG_BASE_OFFSET(block, reg, REG_RSP, CODEGEN_XMM6_SAVE + (reg - REG_XMM6) * 16);
     host_x86_ADD64_REG_IMM(block, REG_RSP, CODEGEN_WIN64_FRAME);
 #        else
-    host_x86_ADD64_REG_IMM(block, REG_RSP, 0x48);
+    host_x86_ADD64_REG_IMM(block, REG_RSP, CODEGEN_SYSV_FRAME);
 #        endif
     host_x86_POP(block, REG_R15);
     host_x86_POP(block, REG_R14);

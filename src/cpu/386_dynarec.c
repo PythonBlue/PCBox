@@ -1515,8 +1515,10 @@ exec386_dynarec_common(int32_t cycs, const int dbg)
             cpu_state.block_cycles = cycles;
             cpu_state.tsc_end      = tsc + cycles;
             /* While a traced interrupt call waits for its return (automation
-               inttrace), interpret, so that the return is seen between blocks. */
-            if (cpu_force_interpreter || cpu_override_dynarec || cpu_flush_pending || automation_int_pending || (!CACHE_ON_DBG(dbg))) /*Interpret block*/
+               inttrace), interpret, so that the return is seen between blocks.
+               In the shadow of a compiled STI too: only the interpreter counts
+               it down, and the loop below takes no interrupt until it is. */
+            if (cpu_force_interpreter || cpu_override_dynarec || cpu_end_block_after_ins || cpu_flush_pending || automation_int_pending || (!CACHE_ON_DBG(dbg))) /*Interpret block*/
             {
                 exec386_dynarec_int();
             } else {
